@@ -1,0 +1,139 @@
+-- Brainrot Tween Script for Testing Executor (No Anti-Cheat Bypass)
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- GUI setup
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "BrainrotTweenGUI"
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 250, 0, 200)
+frame.Position = UDim2.new(0.5, -125, 0.5, -100)
+frame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+frame.BorderSizePixel = 2
+frame.Parent = screenGui
+
+-- Create a button
+local function createButton(name, position, text, callback)
+    local button = Instance.new("TextButton")
+    button.Name = name
+    button.Size = UDim2.new(0, 220, 0, 40)
+    button.Position = position
+    button.Text = text
+    button.BackgroundColor3 = Color3.fromRGB(100, 100, 255)
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.Parent = frame
+    button.MouseButton1Click:Connect(callback)
+end
+
+-- Create a text label
+local function createLabel(name, position, text)
+    local label = Instance.new("TextLabel")
+    label.Name = name
+    label.Size = UDim2.new(0, 220, 0, 30)
+    label.Position = position
+    label.Text = text
+    label.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.Parent = frame
+    return label
+end
+
+-- Variables
+local basePosition = nil
+local selectedBrainrot = nil
+local statusLabel = createLabel("StatusLabel", UDim2.new(0, 15, 0, 110), "Base not set")
+
+-- Button: Set base location
+createButton("SetBaseButton", UDim2.new(0, 15, 0, 10), "Set Base Location", function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        basePosition = LocalPlayer.Character.HumanoidRootPart.Position + Vector3.new(0, 5, 0) -- Slight offset
+        statusLabel.Text = "Base set at: " .. tostring(basePosition)
+        print("Base set at: " .. tostring(basePosition))
+    else
+        statusLabel.Text = "Character not found!"
+        print("Character not found!")
+    end
+end)
+
+-- Button: Highlight nearest brainrot
+createButton("HighlightBrainrotButton", UDim2.new(0, 15, 0, 60), "Highlight Nearest Brainrot", function()
+    local brainrots = Workspace:GetChildren()
+    local closestBrainrot = nil
+    local minDistance = math.huge
+
+    for _, obj in pairs(brainrots) do
+        if obj.Name == "Brainrot" and obj:IsA("BasePart") then
+            local distance = (obj.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+            if distance < minDistance then
+                minDistance = distance
+                closestBrainrot = obj
+            end
+        end
+    end
+
+    if closestBrainrot then
+        selectedBrainrot = closestBrainrot
+        local highlight = Instance.new("SelectionBox")
+        highlight.Adornee = selectedBrainrot
+        highlight.LineThickness = 0.05
+        highlight.Color3 = Color3.fromRGB(0, 255, 0)
+        highlight.Parent = selectedBrainrot
+        statusLabel.Text = "Highlighted brainrot!"
+        print("Highlighted brainrot at: " .. tostring(selectedBrainrot.Position))
+    else
+        statusLabel.Text = "No brainrot found!"
+        print("No brainrot found!")
+    end
+end)
+
+-- Tween brainrot to base when clicked
+Workspace.ChildAdded:Connect(function(child)
+    if child.Name == "Brainrot" and child:IsA("BasePart") then
+        local clickDetector = Instance.new("ClickDetector")
+        clickDetector.Parent = child
+        clickDetector.MouseClick:Connect(function()
+            if not basePosition then
+                statusLabel.Text = "Set base first!"
+                print("Set base first!")
+                return
+            end
+            if child == selectedBrainrot then
+                -- Disable collision to simulate passing through walls
+                child.CanCollide = false
+                -- Create tween
+                local tweenInfo = TweenInfo.new(
+                    2, -- Duration (seconds)
+                    Enum.EasingStyle.Linear, -- Easing style
+                    Enum.EasingDirection.InOut,
+                    0, -- Repeat count
+                    false, -- Reverses
+                    0 -- Delay
+                )
+                local tween = TweenService:Create(child, tweenInfo, {Position = basePosition})
+                tween:Play()
+                statusLabel.Text = "Brainrot tweening to base!"
+                print("Tweening brainrot to: " .. tostring(basePosition))
+                -- Re-enable collision after tween
+                tween.Completed:Connect(function()
+                    child.CanCollide = true
+                    statusLabel.Text = "Brainrot delivered to base!"
+                    print("Brainrot delivered!")
+                end)
+            end
+        end)
+    end
+end)
+
+-- Toggle GUI with 'E' key
+UserInputService.InputBegan:Connect(function(input, gameProcessedEvent)
+    if not gameProcessedEvent and input.KeyCode == Enum.KeyCode.E then
+        screenGui.Enabled = not screenGui.Enabled
+        print("GUI toggled: " .. tostring(screenGui.Enabled))
+    end
+end)
