@@ -1,0 +1,2 @@
+# steal-brainrot
+script
